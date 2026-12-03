@@ -69,7 +69,7 @@ Script: `Docs/CIR_PROCESS_QUEUE.sql` (se puede volver a ejecutar sin problema). 
   recuento de filas que ve la librería al aprobar.
 - Al final, un `INSERT` comentado para encolar los CIR aprobados que siguen pendientes.
 
-Aplicarlo primero en `SCPDPRDDB01_TEST/SRM`.
+Aplicado en `SCPDPRDDB01_TEST/SRM` el 03/12/2026. Falta producción (al publicar el NuGet).
 
 ## Configuración
 
@@ -124,5 +124,10 @@ var r = await qg.CIR_ProcessQueue(maxItems: 5, userRequester: "System", cancella
 | a09Tr00000jqHNpIAM | AC Filtering inductor | E4455A v1.docx | IN_RA_CUR 45.6/48/55.2 µH; LENGTH ≤ 70 mm |
 | a09Tr00000lVHzBIAW | Sensing Coil | 3DCC03.pdf | PR_IND_N10 5700 µH; SENSIT ≥ 250000 mV/µT |
 
-Pendiente de TEST real: `CIR_PROCESS_QUEUE` y el trigger aún no están creados (hace falta un usuario con permisos de
-DDL en SRM de TEST), así que `CIR_ProcessQueue` no se ha ejecutado de principio a fin dentro de la librería.
+**Prueba de principio a fin en TEST (03/12/2026): correcta.**
+
+- Script aplicado en `SCPDPRDDB01_TEST/SRM` (tabla, índices y trigger).
+- Aprobación desde la app de TEST del CIR `a09Tr00000kUSvdIAG` (Valeo, Flyback Trafo 27W planar): la aprobación
+  funciona igual y el trigger crea la fila `APPROVAL` en el mismo instante.
+- `CIR_ProcessQueue(maxItems: 1)` desde un programa de prueba con esta rama: fila `DONE` en 70 s, 0,20 $; fichero
+  elegido `Flyback.png`; 19 parámetros con valor, 11 avisos; cabecera y deliverable `FORM_CIR` (PCA_1 #20) creados.
