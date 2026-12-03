@@ -229,6 +229,17 @@ TRA_PROJECTS → TRA_PROJECT_GATES → TRA_DELIVERABLES ──┘
 - Typos en BD que NO se corrigen: `DELIVERABLE_ACEPTANCE_CRITERIA`, `SUPORTING_JOB_TITLE`, `DEPARMENT_DESCRIP`
 - Al crear modelos C#, usar nombres correctos en propiedades pero mapear a los nombres reales en las queries SQL
 
+## Procesamiento automático de CIR
+
+Detalle en `Docs/CIR_PROCESAMIENTO_AUTOMATICO.md`. En resumen:
+- Al aprobar el CIR (deliverable 10 de PCA_1), el trigger `TR_CIR_QUEUE_ON_APPROVAL` solo **encola** en
+  `CIR_PROCESS_QUEUE` (script `Docs/CIR_PROCESS_QUEUE.sql`). Nunca poner HTTP ni trabajo lento en un trigger.
+- `CIR_ProcessQueue()` (fichero `Classes/Class_Gates_CIR_Processing.cs`) descarga la spec, llama a la API de Claude
+  (`Cir/CirSpecParser.cs`) e importa con `CIR_ImportFromJsonFolder`.
+- Claves solo en variables de entorno (`ANTHROPIC_API_KEY`, `QG_GRAPH_*`), nunca en el repo.
+- `Cir/CirSpecParser.cs` es código probado con la API real: no cambiar el esquema JSON, la regla R7 ni las
+  conversiones de unidad sin volver a probar contra TEST.
+
 ## Problema NuGet Corporativo
 
 La fuente corporativa `\\cpdfs01\itgrupopremo$\Developer\nuget` no siempre es accesible.
@@ -238,6 +249,8 @@ Existe `C:\Programs\Quality Gates\nuget.config` que la excluye para este proyect
 **Causa**: el restore de NuGet intenta acceder a la ruta de red y falla.
 **Solución aplicada**: `nuget.config` local en la raíz del proyecto con `<clear />` + solo `nuget.org` y `C:\NUGET`.
 **Si recuperas acceso a la red corporativa**: elimina `nuget.config` de la raíz.
+**Sin tocar `nuget.config`** (por ejemplo con VPN y sin `C:\NUGET`), se puede restaurar indicando las fuentes:
+`dotnet restore QUALITY_GATES\QUALITY_GATES.csproj --source https://api.nuget.org/v3/index.json --source "\\cpdfs01\itgrupopremo$\Developer\nuget\IntranetPackages"`
 
 ## Comandos Frecuentes
 

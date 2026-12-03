@@ -1,4 +1,4 @@
-
+﻿
 
 using GrupoPremo.Intranet.Library.Models;
 using Microsoft.Data.SqlClient;
@@ -21,29 +21,47 @@ namespace QUALITY_GATES.Classes;
 public partial class Class_Projects_Quality_Gates // Reader provide functions to display in UI current staus of projects and quality gates
 {
     /// <summary>
-    /// 
+    /// CIRs pending of automatic processing: CIR form (deliverable 10 of PCA / PCA_1) approved by the
+    /// accountable (ACCOUNTABLE_STATUS_ID = 'APPROVED'), project not abandoned, and
+    ///   - no CIR header yet in MAS_SPEC_CIR_HEADER (not processed by CIR_ImportFromJsonFolder), and
+    ///   - USER_TEXT empty (the old Claude Code flow wrote its HTML result there; most of those CIRs
+    ///     have no header, so without this condition they would be processed again).
+    /// Each item comes with the files attached to the deliverable (DMS).
     /// </summary>
-    /// <param name="STATUS_ID"></param>
-    /// <param name="SGATE_ID"></param>
-    /// <param name="DELIVERABLE_ID"></param>
-    /// <returns></returns>
-    public async Task<OperationResult<List<PENDING_CIR>>> GetPendingCIR(CancellationToken cancellationToken = default)
+    public Task<OperationResult<List<PENDING_CIR>>> GetPendingCIR(CancellationToken cancellationToken = default)
+        => CIR_LoadApprovedAsync(filterOppLineId: null, onlyPending: true, cancellationToken);
+
+    /// <summary>
+    /// Approved CIRs (deliverable 10 of PCA / PCA_1, ACCOUNTABLE_STATUS_ID = 'APPROVED', project not abandoned).
+    /// <paramref name="filterOppLineId"/> = only that opportunity line. <paramref name="onlyPending"/> = apply the
+    /// GetPendingCIR conditions (no CIR header and empty USER_TEXT).
+    /// </summary>
+    private async Task<OperationResult<List<PENDING_CIR>>> CIR_LoadApprovedAsync(
+                                                                                    string? filterOppLineId,
+                                                                                    bool onlyPending,
+                                                                                    CancellationToken cancellationToken = default)
     {
         const string sql = @"
       SELECT a.OPP_LINE_ID, a.STATUS_ID, a.SGATE_ID, a.DELIVERABLE_ID,
              b.OPPORTUNITY_NAME, b.OPPORTUNITY_LNE_NAME, b.MATNR, b.DESCRIPTION, b.PRODUCT_CATEGORY, b.PRODUCT_FAMILY,
-             a.DELIVERABLE_STATUS_ID, a.USER_TEXT
+             a.DELIVERABLE_STATUS_ID, a.ACCOUNTABLE_STATUS_ID, a.USER_TEXT
       FROM dbo.TRA_PROJECTS_DELIVERABLES a
       JOIN dbo.TRA_PROJECTS b ON b.OPPORTUNITY_LINE_ID = a.OPP_LINE_ID
-      WHERE a.STATUS_ID = 'PCA' AND a.SGATE_ID = 'PCA_1' AND a.DELIVERABLE_ID = '10'
-        AND a.DELIVERABLE_STATUS_ID = 'COMPLETED'
-        AND (a.USER_TEXT = '' OR a.USER_TEXT IS NULL) and IsAbandoned=0";
-        
+      WHERE a.STATUS_ID = @StatusId AND a.SGATE_ID = @SGateId AND a.DELIVERABLE_ID = @DelivId
+        AND a.ACCOUNTABLE_STATUS_ID = 'APPROVED'
+        AND b.IsAbandoned = 0
+        AND (@OppLineId IS NULL OR a.OPP_LINE_ID = @OppLineId)
+        AND (@OnlyPending = 0 OR (
+                 (a.USER_TEXT = '' OR a.USER_TEXT IS NULL)
+             AND NOT EXISTS (SELECT 1 FROM dbo.MAS_SPEC_CIR_HEADER h WHERE h.OPPORTUNITY_LINE_ID = a.OPP_LINE_ID)))";
+
         var parameters = new[]
         {
             new SqlParameter("@StatusId", "PCA"),
             new SqlParameter("@SGateId",  "PCA_1"),
-            new SqlParameter("@DelivId",  "10")
+            new SqlParameter("@DelivId",  10),
+            new SqlParameter("@OppLineId", SqlDbType.NVarChar, 50) { Value = string.IsNullOrWhiteSpace(filterOppLineId) ? DBNull.Value : filterOppLineId.Trim() },
+            new SqlParameter("@OnlyPending", SqlDbType.Bit) { Value = onlyPending }
         };
 
         var queryResult = await _db.SelectAsync(sql, parameters, cancellationToken);
@@ -79,6 +97,7 @@ public partial class Class_Projects_Quality_Gates // Reader provide functions to
                     ProductCategory     = GetString(row, "PRODUCT_CATEGORY"),
                     ProductFamily       = GetString(row, "PRODUCT_FAMILY"),
                     DeliverableStatusId = GetString(row, "DELIVERABLE_STATUS_ID"),
+                    AccountableStatusId = GetString(row, "ACCOUNTABLE_STATUS_ID"),
                     UserText            = GetString(row, "USER_TEXT"),
                     HasFiles            = files.Count > 0,
                     Files               = files
