@@ -308,6 +308,7 @@ public class PENDING_CIR
     public string ProductCategory     { get; set; } = string.Empty;
     public string ProductFamily       { get; set; } = string.Empty;
     public string DeliverableStatusId { get; set; } = string.Empty;
+    public string AccountableStatusId { get; set; } = string.Empty;
     public string UserText            { get; set; } = string.Empty;
     public bool   HasFiles            { get; set; } = false;
     public List<DELIVERABLE_FILE> Files { get; set; } = new();
